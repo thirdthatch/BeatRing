@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e17">
+  <title>BeatRing — ライブ・ビジュアライザー</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="spectrum.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="particles.js"></script>
+  <script defer src="ncs-reference.js"></script>
+  <script defer src="ncs-sphere.js"></script>
+  <script defer src="ribbon-sphere.js"></script>
+  <script defer src="stage.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 .9 7M5 4v6h6"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6v18h12V8zm0 0v5h5m-9 5h6m-6 4h5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9" r="1"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9 7V4h6v3M6.5 7l1 13h9l1-13m-7 3v7m3-7v7"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4zm12 0 4 4m0-4-4 4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.4 2.4 0 1 1 3.6 2.1c-1.1.6-1.2 1.1-1.2 2m0 3h.01"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./" aria-label="BeatRing ホーム"><span class="brand-mark" aria-hidden="true"></span><span>Beat<span class="brand-accent">Ring</span></span></a>
+      <button id="help" class="button quiet" aria-label="使い方"><svg><use href="#i-help"/></svg><span>使い方</span></button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="page-heading">
+      <div>
+        <h1>ライブ・ビジュアライザー</h1>
+        <p>原曲とライブの音を、同じステージで見比べる。</p>
+      </div>
+      <button id="fullscreen" class="button accent"><svg><use href="#i-full"/></svg> 全画面で投影 <kbd>F</kbd></button>
+    </div>
+
+    <div class="workbench">
+      <section class="preview-panel" aria-label="ステージと再生操作">
+        <div class="preview-header">
+          <h2>ステージ</h2>
+          <div class="stage-actions">
+            <button id="arrange" class="button quiet" title="すべてのリングを並べ直す"><svg><use href="#i-layout"/></svg><span>整列</span></button>
+            <button id="move-background" class="button quiet" aria-pressed="false"><svg><use href="#i-move"/></svg><span>背景を移動</span></button>
+          </div>
+        </div>
+        <div id="stage" class="stage" tabindex="-1">
+          <canvas id="canvas" aria-label="音に反応するリングのプレビュー" role="img"></canvas>
+          <div id="stage-status" class="stage-status"><i></i><span>プレビュー</span></div>
+        </div>
+        <section class="group-player" aria-labelledby="group-player-heading">
+          <h3 id="group-player-heading" class="transport-heading">一斉再生</h3>
+          <div class="transport">
+            <button id="play" class="button play" title="ファイルを一斉再生／一時停止" aria-label="ファイルを一斉再生" disabled><svg><use href="#i-play"/></svg></button>
+            <button id="restart" class="button icon transport-reset" aria-label="一斉再生の先頭へ" title="先頭へ" disabled><svg><use href="#i-reset"/></svg></button>
+            <output id="current-time" class="time">0:00</output>
+            <input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="一斉再生の位置" disabled>
+            <output id="end-time" class="time">0:00</output>
+          </div>
+        </section>
+        <section id="track-players" class="track-players" aria-labelledby="track-player-heading" hidden>
+          <h3 id="track-player-heading" class="transport-heading">音源ごとの再生</h3>
+          <div id="track-player-list"></div>
+        </section>
+        <div class="stage-footer">
+          <span id="drag-hint">リングをドラッグして配置</span>
+          <label class="check"><input id="stage-labels" type="checkbox" checked> リング内の文字を表示</label>
+        </div>
+      </section>
+
+      <aside class="controls" aria-label="リング一覧と背景">
+        <section class="panel sources" aria-labelledby="source-heading">
+          <div class="panel-heading"><h2 id="source-heading">リング<span id="ring-count" class="count">1</span></h2>
+            <button id="add" class="button compact"><svg><use href="#i-add"/></svg> 追加</button>
+          </div>
+          <div id="ring-list" class="ring-list" aria-label="編集するリング"></div>
+          <p id="empty-rings" class="empty-rings" hidden>「追加」でリングを作成できます。</p>
+          <div class="json-actions" role="group" aria-label="全体の設定JSON">
+            <button id="load-settings" class="button compact" aria-label="全体の設定をJSON読込">JSON読込</button>
+            <button id="save-settings" class="button compact" aria-label="全体の設定をJSON書出">JSON書出</button>
+            <input id="settings-file" type="file" accept=".json,application/json" hidden>
+          </div>
+        </section>
+
+        <section class="panel background-panel" aria-labelledby="background-heading">
+          <div class="panel-heading"><h2 id="background-heading">背景</h2><button id="reset-background" class="button icon quiet" aria-label="初期背景に戻す" title="初期背景に戻す"><svg><use href="#i-reset"/></svg></button></div>
+          <button id="choose-background" class="button background-button"><svg><use href="#i-image"/></svg><span id="background-name">背景画像を選択</span></button>
+          <input id="background-file" type="file" accept="image/*" hidden>
+          <div class="ranges">
+            <label class="range-field" for="background-zoom"><span>拡大</span><output data-for="background-zoom"></output><input id="background-zoom" data-bg="zoom" type="range" min="100" max="300" step="1"></label>
+            <label class="range-field" for="background-dim"><span>暗さ</span><output data-for="background-dim"></output><input id="background-dim" data-bg="dim" type="range" min="0" max="100" step="1"></label>
+            <label class="range-field" for="background-x"><span>位置 X</span><output data-for="background-x"></output><input id="background-x" data-bg="x" type="range" min="0" max="100" step=".1"></label>
+            <label class="range-field" for="background-y"><span>位置 Y</span><output data-for="background-y"></output><input id="background-y" data-bg="y" type="range" min="0" max="100" step=".1"></label>
+          </div>
+        </section>
+      </aside>
+
+      <section id="inspector" class="panel inspector" aria-labelledby="edit-heading">
+        <div class="panel-heading">
+          <h2 id="edit-heading">リング設定</h2>
+        </div>
+        <div class="json-actions ring-json-actions" role="group" aria-label="選択中のリングの設定JSON">
+          <button id="load-ring-settings" class="button compact" aria-label="リングの設定をJSON読込">JSON読込</button>
+          <button id="save-ring-settings" class="button compact" aria-label="リングの設定をJSON書出">JSON書出</button>
+          <input id="ring-settings-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <form id="ring-form">
+          <div class="ring-names">
+            <div class="field">
+              <label for="ring-list-name">一覧の名前</label>
+              <input id="ring-list-name" data-ring="listName" type="text" maxlength="80" autocomplete="off" placeholder="音源名を使用" aria-describedby="ring-list-name-help">
+              <small id="ring-list-name-help" class="field-hint">空欄なら音源名</small>
+            </div>
+            <div class="field">
+              <label for="ring-stage-name">リング内の文字</label>
+              <input id="ring-stage-name" data-ring="stageName" type="text" maxlength="30" autocomplete="off" aria-describedby="ring-stage-name-help">
+              <small id="ring-stage-name-help" class="field-hint">空欄なら非表示</small>
+            </div>
+          </div>
+          <fieldset>
+            <legend>音源</legend>
+            <div class="source-actions">
+              <button id="choose-audio" class="button" type="button"><svg><use href="#i-file"/></svg> ファイル<span class="visually-hidden">を選択</span></button>
+              <button id="microphone" class="button" type="button"><svg><use href="#i-mic"/></svg><span>マイクを開始</span></button>
+            </div>
+            <input id="audio-file" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.flac,.aiff,.ogg,.mp4,.webm" hidden>
+            <p id="source-status" class="source-status" role="status">音源を選択</p>
+            <progress id="analysis-progress" value="0" max="1" aria-label="ファイルの解析進捗" hidden></progress>
+            <div id="mic-device-field" class="field" hidden><label for="mic-device">入力デバイス</label><select id="mic-device"><option value="">既定のマイク</option></select></div>
+            <div id="file-options" class="file-options" hidden>
+              <label class="check"><input id="audible" type="checkbox"> 原曲の音も再生</label>
+              <label class="offset-label" for="offset" title="正の値で曲の途中から、負の値で遅れて開始">開始補正（秒）</label><input id="offset" type="number" data-ring="offset" min="-60" max="60" value="0" step=".05">
+            </div>
+          </fieldset>
+
+          <fieldset class="appearance">
+            <legend>見た目</legend>
+            <div class="appearance-grid">
+              <div class="hue-control">
+                <div id="hue-wheel" class="hue-wheel" title="色相環を押すかドラッグして選択"><span id="hue-marker"></span></div>
+                <label class="hue-readout"><span class="visually-hidden">色相（度）</span><input id="hue-number" type="number" data-ring="hue" min="0" max="359" step="1"><span>°</span></label>
+              </div>
+              <div class="style-fields">
+                <label class="field" for="marks">描画モード
+                  <select id="marks" data-ring="marks">
+                    <option value="ncs-free">半球粒子（中央固定）</option>
+                    <option value="ncs-wave">半球粒子（全周の波）</option>
+                    <option value="ncs-point">半球粒子（縁の固定点）</option>
+                    <option value="ncs-reference">粒子面（音の伝播）</option>
+                    <option value="globe">全球粒子</option>
+                    <option value="ribbon">発光帯（前のモード）</option>
+                    <option value="dots">粒子（従来）</option>
+                    <option value="line">ライン</option>
+                    <option value="bars">バー</option>
+                  </select>
+                </label>
+                <label class="field" for="geometry">輪郭<select id="geometry" data-ring="geometry"><option value="circle">円</option><option value="ellipse">楕円</option><option value="polygon">六角形</option><option value="flower">花形</option></select></label>
+                <label class="field" for="particle-shape">粒子の形<select id="particle-shape" data-ring="particleShape"><option value="sphere">球体</option><option value="square">四角</option><option value="diamond">ひし形</option></select></label>
+                <label id="globe-back-control" class="check" for="hide-globe-back" hidden><input id="hide-globe-back" data-ring="hideGlobeBack" type="checkbox"> 裏側の粒子を隠す</label>
+                <label class="check" for="hue-cycle"><input id="hue-cycle" data-ring="cycleHue" type="checkbox"> 色を循環させる</label>
+              </div>
+            </div>
+            <div class="ranges">
+              <label class="range-field" for="points"><span>粒度</span><output data-for="points"></output><input id="points" data-ring="points" type="range" min="24" max="360" step="1"></label>
+              <label class="range-field" for="dot-size"><span>粒子サイズ</span><output data-for="dot-size"></output><input id="dot-size" data-ring="dotSize" type="range" min="30" max="220" step="5"></label>
+              <label class="range-field spin-field" for="spin-speed"><span>粒子の回転</span><output data-for="spin-speed"></output><input id="spin-speed" data-ring="spinSpeed" type="range" min="-180" max="180" step="1" value="0" aria-describedby="spin-scale"><small id="spin-scale" class="spin-scale"><span>反時計回り</span><span>停止</span><span>時計回り</span></small></label>
+              <label class="range-field" for="radius"><span>大きさ</span><output data-for="radius"></output><input id="radius" data-ring="radius" type="range" min="6" max="45" step="1"></label>
+              <label class="range-field" for="gain"><span>反応の強さ</span><output data-for="gain"></output><input id="gain" data-ring="gain" type="range" min="0" max="250" step="5"></label>
+              <label class="range-field" for="smoothing"><span>なめらかさ</span><output data-for="smoothing"></output><input id="smoothing" data-ring="smoothing" type="range" min="0" max="95" step="1"></label>
+            </div>
+            <details class="position-settings">
+              <summary>波動の設定</summary>
+              <label class="field" for="wave-mode">追加する波
+                <select id="wave-mode" data-ring="waveMode">
+                  <option value="none">なし（元の動き）</option>
+                  <option value="cw">時計回り</option>
+                  <option value="ccw">反時計回り</option>
+                  <option value="standing">定在波（その場で上下）</option>
+                  <option value="pulse">全体の脈動</option>
+                </select>
+              </label>
+              <div class="ranges">
+                <label class="range-field" for="wave-strength"><span>波の強さ</span><output data-for="wave-strength"></output><input id="wave-strength" data-ring="waveStrength" type="range" min="0" max="200" step="5"></label>
+                <label class="range-field" for="wave-speed"><span>波の速さ</span><output data-for="wave-speed"></output><input id="wave-speed" data-ring="waveSpeed" type="range" min="0" max="300" step="5"></label>
+                <label class="range-field" for="wave-count"><span>山の数</span><output data-for="wave-count"></output><input id="wave-count" data-ring="waveCount" type="range" min="1" max="12" step="1"></label>
+                <label class="range-field" for="fold-strength"><span>粒子面の変形</span><output data-for="fold-strength"></output><input id="fold-strength" data-ring="foldStrength" type="range" min="0" max="150" step="5"></label>
+              </div>
+            </details>
+            <details class="position-settings"><summary>位置・基準角度</summary>
+              <div class="ranges">
+                <label class="range-field" for="ring-x"><span>位置 X</span><output data-for="ring-x"></output><input id="ring-x" data-ring="x" type="range" min="0" max="100" step=".1"></label>
+                <label class="range-field" for="ring-y"><span>位置 Y</span><output data-for="ring-y"></output><input id="ring-y" data-ring="y" type="range" min="0" max="100" step=".1"></label>
+                <label class="range-field" for="rotation"><span>基準角度</span><output data-for="rotation"></output><input id="rotation" data-ring="rotation" type="range" min="0" max="359" step="1"></label>
+              </div>
+            </details>
+          </fieldset>
+        </form>
+      </section>
+    </div>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </main>
+
+  <template id="track-player-template">
+    <div class="track-player">
+      <div class="track-caption"><span class="track-color" aria-hidden="true"></span><strong class="track-name"></strong></div>
+      <div class="transport track-transport">
+        <button type="button" class="button icon track-play"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        <output class="time track-current">0:00</output>
+        <input class="track-seek" type="range" min="0" max="1" step=".01" value="0">
+        <output class="time track-end">0:00</output>
+        <button type="button" class="button icon quiet track-audible" aria-pressed="false"><svg aria-hidden="true"><use href="#i-muted"/></svg></button>
+      </div>
+    </div>
+  </template>
+
+  <dialog id="instructions">
+    <div class="panel-heading"><h2>ライブで使う</h2><form method="dialog"><button class="button icon quiet" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></form></div>
+    <ol>
+      <li><strong>原曲を準備。</strong>一覧でリングを選び、「ファイル」で曲を読み込みます。「解析済み」と表示されたら準備完了です。</li>
+      <li><strong>ライブ入力をつなぐ。</strong>「リング」の「追加」で2つ目のリングを作り、「マイクを開始」を押して入力を許可します。</li>
+      <li><strong>位置を合わせる。</strong>輪っかは直接ドラッグ。背景は「背景を移動」をオンにしてドラッグします。</li>
+      <li><strong>投影する。</strong><kbd>F</kbd> で全画面、<kbd>Space</kbd> でファイルを一斉再生／一時停止、<kbd>Esc</kbd> で編集画面に戻ります。</li>
+    </ol>
+    <p>音源と設定はこのブラウザに保存されます。マイクは開始ボタンで再接続します。</p>
+  </dialog>
+  <dialog id="confirm-delete" class="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+    <h2 id="delete-heading">リングを削除しますか？</h2>
+    <p id="delete-description"></p>
+    <form method="dialog" class="dialog-actions">
+      <button class="button" value="cancel" autofocus>キャンセル</button>
+      <button class="button danger" value="delete">削除</button>
+    </form>
+  </dialog>
+</body>
+</html>
